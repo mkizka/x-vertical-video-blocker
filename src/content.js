@@ -1,21 +1,22 @@
-const PLAY_BUTTON_SELECTOR = '[data-testid="playButton"]';
-const PLAY_BUTTON_WAIT_MS = 5000;
+const VIDEO_WAIT_MS = 5000;
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message.type !== "close-media-viewer") {
+  if (message.type !== "close-media-viewer" || location.href === message.url) {
     return;
   }
-  history.replaceState(history.state, "", message.url);
-  window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  const handledVideos = new Set(document.querySelectorAll("video"));
+  history.replaceState(null, "", message.url);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
 
   const observer = new MutationObserver(() => {
-    const button = document.querySelector(PLAY_BUTTON_SELECTOR);
-    if (!(button instanceof HTMLElement)) {
-      return;
+    for (const video of document.querySelectorAll("video")) {
+      if (handledVideos.has(video)) {
+        continue;
+      }
+      handledVideos.add(video);
+      void video.play().catch(() => {});
     }
-    button.click();
-    observer.disconnect();
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  setTimeout(() => observer.disconnect(), PLAY_BUTTON_WAIT_MS);
+  setTimeout(() => observer.disconnect(), VIDEO_WAIT_MS);
 });
